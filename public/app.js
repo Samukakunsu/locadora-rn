@@ -155,7 +155,7 @@ function edit(id,end=false){
  modal.innerHTML='<form><div class="row"><h2>'+(end?'Encerrar':id?'Editar':'Cadastrar')+' '+singular[page].toLowerCase()+'</h2>'+btn('Cancelar','modal.close()')+'</div><div class="fields">'+specs.map(([k,l,t=''])=>{
  const attr=' name="'+k+'" '+(t.includes('*')||end&&k==='data_fim'?'required':'')
  if(t[0]==='d')return dateControl(k,l,attr,x[k])
- if(k==='ano')return '<label>Ano do veículo<select'+attr+'>'+option('','Selecione',x[k])+quickYears.map(n=>option(n,n,x[k])).join('')+'<optgroup label="Outros anos">'+Array.from({length:151},(_,i)=>2100-i).filter(n=>!quickYears.includes(n)).map(n=>option(n,n,x[k])).join('')+'</optgroup></select></label>'
+ if(k==='ano')return '<label>Ano do veículo<input'+attr+' type="number" min="1950" max="2100" step="1" inputmode="numeric" placeholder="Ex.: 2020" value="'+esc(x[k])+'"></label>'
  const input=choices[k]?'<select'+attr+'>'+((k.endsWith('_id'))?option('','Selecione',x[k]):'')+choices[k].map(([a,b])=>option(a,b,x[k])).join('')+'</select>':'<input'+attr+' value="'+esc(x[k])+'" type="'+({n:'number',m:'number',d:'date'}[t[0]]||'text')+'" '+(t[0]==='m'?'step="0.01"':t[0]==='n'?'min="0"':'')+'>'
  return '<label>'+l.replaceAll('_',' ')+input+'</label>'
  }).join('')+'</div><button class="primary">Salvar</button><output></output></form>'
