@@ -1,0 +1,7 @@
+# só imagens são servidas daqui; nada de scripts
+<FilesMatch "\.(php|phtml|phar|pl|py|cgi)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+Options -Indexes -ExecCGI

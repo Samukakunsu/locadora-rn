@@ -1,0 +1,155 @@
+const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog')
+const brand='<div class="brand"><img src="marca/logo-padrao.svg" alt="RN"><div>Locadora de Carros RN<small>GESTÃO DE FROTA</small></div></div>'
+const names=['Painel','Veículos','Clientes','Locações','Receitas','Despesas','Relatórios']
+const tables=['','veiculos','clientes','locacoes','receitas','despesas']
+const months='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ')
+const today=()=>new Date().toLocaleDateString('sv-SE')
+let page=0,db=[],year=+today().slice(0,4),month='',car='',session
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
+const money=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const date=d=>d?d.split('-').reverse().join('/'):'Em aberto'
+const btn=(label,action,cls='')=>'<button type="button" class="'+cls+'" onclick="'+action+'">'+label+'</button>'
+const option=(id,label,v)=>'<option value="'+esc(id)+'" '+(String(id)===String(v)?'selected':'')+'>'+esc(label)+'</option>'
+const by=(p,id)=>db[p].find(x=>x.id==id)
+const vehicle=x=>x.modelo+' · '+x.placa
+const veh=id=>esc(vehicle(by(1,id)))
+const client=id=>esc(by(2,id).nome)
+const active=x=>x.data_inicio<=today()&&(!x.data_fim||x.data_fim>today())
+const fleetStatus=v=>!v.ativo?'Inativo':db[3].some(l=>l.veiculo_id===v.id&&active(l))?'Alugado':'Disponível'
+async function request(path,body,method=body?'POST':'GET',token=session?.access_token,retry=true){
+ const res=await fetch(config.url+path,{method,headers:{apikey:config.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(method==='PATCH'||method==='DELETE'?{Prefer:'return=representation'}:{})},body:body?JSON.stringify(body):undefined})
+ const raw=await res.text(),data=raw?JSON.parse(raw):null
+ if(!res.ok){
+ if(retry&&res.status===401&&token===session?.access_token&&session&&path.startsWith('/rest')&&session.refresh_token){
+ const next=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token},'POST',null)
+ if(session?.access_token!==token)throw Error("Sessão encerrada.");session=next;return request(path,body,method,next.access_token,false)
+ }
+ throw Error(({23505:'Placa já cadastrada.',23503:'Confira os vínculos com outros registros.',23514:'Confira as datas, quilômetros e valores.', '23P01':'Já existe locação nesse período.',invalid_credentials:'E-mail ou senha incorretos.'})[data?.code]||data?.message||'Falha ao acessar o Supabase.')
+ }
+ if(['PATCH','DELETE'].includes(method)&&!data?.length)throw Error('Registro indisponível. Atualize os dados.')
+ return data
+}
+function login(){
+ session=null;db=[];modal.close()
+ main.innerHTML='<article class="login">'+brand+'<h1>Acessar sistema</h1><form><label>E-mail<input type="email" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
+ if(!window.config){$('output').textContent='Configure as duas variáveis na Vercel e faça o deploy.';$('button').disabled=true;return}
+ $('form').onsubmit=async e=>{
+ e.preventDefault();const f=e.target;f[2].disabled=true
+ try{
+ session=await request('/auth/v1/token?grant_type=password',{email:f[0].value.trim(),password:f[1].value},'POST',null)
+ if(!(await request('/rest/v1/rn_acesso?select=usuario')).length)throw Error('Usuário sem permissão. Confira rn_acesso.')
+ await loadData()
+ }catch(err){session=null;f.querySelector('output').textContent=err.message;f[2].disabled=false}
+ }
+}
+function logout(){request('/auth/v1/logout?scope=local',null,'POST').catch(()=>{});page=0;car=month='';login()}
+async function loadData(){
+ const next=[null],uid=session.user.id
+ for(const table of tables.slice(1)){
+ const rows=[]
+ while(true){
+ const chunk=await request('/rest/v1/rn_'+table+'?select=*&order=id.desc&limit=500&offset='+rows.length)
+ if(!chunk.length)break
+ rows.push(...chunk)
+ 
+ }
+ next.push(rows)
+ }
+ if(session?.user.id!==uid)return
+ db=next;if(!by(1,car))car='';render()
+}
+function grid(head,rows){
+ return '<div class="box"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="padding:0 18px">Nenhum registro encontrado.</p>')+'</div>'
+}
+const sum=rows=>rows.reduce((a,x)=>a+Math.round(x.valor*100),0)/100
+const period=(p,m=month,v=car)=>db[p].filter(x=>+x.data.slice(0,4)===year&&(!m||+x.data.slice(5,7)==m)&&(!v||x.veiculo_id==v))
+function summary(m,v){
+ const a=sum(period(4,m,v)),b=sum(period(5,m,v))
+ return [a,b,a-b]
+}
+function dashboard(){
+ const totals=summary(month,car),fleet=db[1].filter(v=>!car||v.id==car)
+ const monthly=months.map((_,i)=>summary(i+1,car))
+ const peak=Math.max(1,...monthly.flat().map(Math.abs))
+ let html='<div class="cards">'+['Receitas','Despesas','Saldo','Veículos alugados'].map((label,i)=>'<article class="'+(i===2?'dark':'')+'"><small>'+label+(i===3?' hoje':'')+'</small><strong class="'+['green','red','',''][i]+'">'+(i===3?fleet.filter(v=>fleetStatus(v)==='Alugado').length+' / '+fleet.length:money(totals[i]))+'</strong></article>').join('')+'</div>'
+ const alerts=fleet.filter(v=>v.ativo&&v.km_ultima_troca_oleo!=null).map(v=>[v,v.km_ultima_troca_oleo+v.intervalo_troca_oleo-v.km_atual]).filter(a=>a[1]<=1000)
+ if(!page)html+='<div class="split"><article><h2>Fluxo de caixa · '+year+'</h2><small>■ Receitas &nbsp; <span class="red">■ Despesas</span> · valores absolutos</small><div class="plot">'+monthly.map((r,i)=>'<div>'+r.slice(0,2).map(x=>'<i title="'+money(x)+'" style="height:'+Math.abs(x)*100/peak+'%"></i>').join('')+'<small>'+months[i]+'</small></div>').join('')+'</div></article><article><h2>Troca de óleo</h2>'+ (alerts.map(([v,k])=>'<p>'+esc(vehicle(v))+'<br><b class="red">'+(k>0?'Faltam '+k+' km':'Troca pendente')+'</b></p>').join('')||'<p>Sem alertas nos próximos 1.000 km.</p>')+'<small>'+fleet.filter(v=>v.km_ultima_troca_oleo==null).length+' sem registro da última troca</small></article></div>'
+ const cols=['Receitas','Despesas','Saldo']
+ html+='<div class="row"><h2>Resultado por veículo</h2></div>'+grid(['Veículo',...cols],fleet.map(v=>[esc(vehicle(v)),...summary(month,v.id).map(money)]))
+ if(page===6)html+='<div class="row"><h2>Resumo anual · '+year+'</h2></div>'+grid(['Mês',...cols],monthly.map((r,i)=>[months[i],...r.map(money)]))
+ return html
+}
+function list(){
+ const heads=[null,['Veículo','Ano','KM atual','Última troca','Situação'],['Nome','Telefone','CPF','CNH'],['Veículo','Cliente','Início','Fim','Mensal','Caução','KM rodados'],['Data','Veículo','Tipo','Valor','Descrição'],['Data','Veículo','Categoria','Valor','Descrição']]
+ const rows=(page>=4?period(page):db[page]).map(x=>{
+ let r
+ if(page===1)r=[esc(vehicle(x)),x.ano,x.km_atual,x.km_ultima_troca_oleo??'—',fleetStatus(x)]
+ if(page===2)r=[x.nome,x.telefone,x.cpf,x.cnh].map(esc)
+ if(page===3)r=[veh(x.veiculo_id),client(x.cliente_id),date(x.data_inicio),date(x.data_fim),money(x.valor_mensal),money(x.caucao)+(x.caucao_devolvida?' · devolvida':''),x.km_fim!=null&&x.km_inicio!=null?x.km_fim-x.km_inicio:'—']
+ if(page>=4)r=[date(x.data),veh(x.veiculo_id),esc(x.tipo||x.categoria),money(x.valor),esc(x.descricao)]
+ return [...r,btn('Editar','edit('+x.id+')')+(page===3&&!x.data_fim?btn('Encerrar','edit('+x.id+',true)'):'')+btn('Excluir','removeRow('+x.id+')','red')]
+ })
+ return grid([...heads[page],'Ações'],rows)
+}
+function render(){
+ const financial=!page||page>=4
+ const years=[...new Set([year,+today().slice(0,4),...db[4].concat(db[5]).map(x=>+x.data.slice(0,4))])].sort().reverse()
+ main.innerHTML='<header>'+brand+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+btn('Sair','logout()')+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+(financial?'<select aria-label="Ano" onchange="year=+this.value;render()">'+years.map(y=>option(y,y,year)).join('')+'</select><select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+}
+function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
+function csv(){
+ const rows=[...document.querySelectorAll('tr:not([hidden])')].map(r=>[...r.cells].filter(c=>!c.querySelector('button')&&c.textContent!=='Ações').map(c=>'"'+c.innerText.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';'))
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download=names[page]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+
+const singular=['','Veículo','Cliente','Locação','Receita','Despesa']
+const fields=[null,
+'modelo:Modelo:* placa:Placa:* ano:Ano:n cor:Cor km_atual:KM_atual:n* km_ultima_troca_oleo:KM_da_última_troca:n intervalo_troca_oleo:Intervalo_em_km:n* ativo:Ativo:s* observacoes:Observações',
+'nome:Nome:* telefone:Telefone cpf:CPF cnh:CNH observacoes:Observações',
+'veiculo_id:Veículo:s* cliente_id:Cliente:s* data_inicio:Início:d* data_fim:Fim:d km_inicio:KM_inicial:n km_fim:KM_final:n valor_mensal:Mensal_(R$):m* caucao:Caução_(R$):m* caucao_devolvida:Caução_devolvida:s* observacoes:Observações',
+'veiculo_id:Veículo:s* locacao_id:Locação:s data:Data:d* tipo:Tipo:s* valor:Valor_(R$):m* descricao:Descrição',
+'veiculo_id:Veículo:s* data:Data:d* categoria:Categoria:s* valor:Valor_(R$):m* km:KM_do_veículo:n descricao:Descrição']
+function edit(id,end=false){
+ if(page>=3&&!db[1].length)return alert('Cadastre um veículo primeiro.')
+ if(page===3&&!db[2].length)return alert('Cadastre um cliente primeiro.')
+ const x=id?{...by(page,id)}:{ativo:1,km_atual:0,intervalo_troca_oleo:10000,caucao:0,caucao_devolvida:0,valor_mensal:0,data:today(),data_inicio:today(),veiculo_id:page>=4?car:''}
+ if(end)x.data_fim=today()
+ const choices={ativo:[[1,'Sim'],[0,'Não']],caucao_devolvida:[[0,'Não'],[1,'Sim']],veiculo_id:db[1].filter(v=>page!==3||v.ativo||v.id===x.veiculo_id).map(v=>[v.id,vehicle(v)]),cliente_id:db[2].map(c=>[c.id,c.nome]),locacao_id:[],tipo:['Aluguel','Outros'].map(t=>[t,t]),categoria:['Troca de óleo','Manutenção','Seguro','IPVA','Multa','ATPVE','Outros'].map(t=>[t,t])}
+ const specs=fields[page].split(' ').map(s=>s.split(':'))
+ modal.innerHTML='<form><div class="row"><h2>'+(end?'Encerrar':id?'Editar':'Cadastrar')+' '+singular[page].toLowerCase()+'</h2>'+btn('Cancelar','modal.close()')+'</div><div class="fields">'+specs.map(([k,l,t=''])=>{
+ const attr=' name="'+k+'" '+(t.includes('*')||end&&k==='data_fim'?'required':'')
+ const input=choices[k]?'<select'+attr+'>'+((k.endsWith('_id'))?option('','Selecione',x[k]):'')+choices[k].map(([a,b])=>option(a,b,x[k])).join('')+'</select>':'<input'+attr+' value="'+esc(x[k])+'" type="'+({n:'number',m:'number',d:'date'}[t[0]]||'text')+'" '+(t[0]==='m'?'step="0.01"':t[0]==='n'?'min="0"':'')+'>'
+ return '<label>'+l.replaceAll('_',' ')+input+'</label>'
+ }).join('')+'</div><button class="primary">Salvar</button><output></output></form>'
+ const f=modal.querySelector('form'),el=f.elements
+ if(page===4){
+ const contracts=()=>el.locacao_id.innerHTML=option('','Sem vínculo','')+db[3].filter(l=>l.veiculo_id==el.veiculo_id.value).map(l=>option(l.id,by(2,l.cliente_id).nome+' · '+date(l.data_inicio),x.locacao_id)).join('')
+ el.veiculo_id.onchange=contracts;contracts()
+ }
+ if(page===3&&!id)el.veiculo_id.onchange=()=>el.km_inicio.value=by(1,el.veiculo_id.value)?.km_atual??''
+ f.onsubmit=async e=>{
+ e.preventDefault()
+ const data={},out=f.querySelector('output'),save=f.querySelector('.primary')
+ for(const [k,l,t=''] of specs){
+ const v=el[k].value.trim()
+ if(t.includes('*')&&!v){out.textContent='Preencha '+l.replaceAll('_',' ');return}
+ data[k]=!v?null:el[k].type==='number'||k.endsWith('_id')||['ativo','caucao_devolvida'].includes(k)?Number(v):v
+ }
+ if(page===1)data.placa=data.placa.toUpperCase().replace(/[ -]/g,'')
+ if(page===3&&((data.data_fim&&data.data_fim<data.data_inicio)||(data.km_fim!=null&&data.km_fim<data.km_inicio))){out.textContent='Confira a data e o KM final.';return}
+ save.disabled=true;f.querySelector('button').disabled=true;modal.oncancel=e=>e.preventDefault()
+ try{
+ await request('/rest/v1/rn_'+tables[page]+(id?'?id=eq.'+id:''),data,id?'PATCH':'POST')
+ if(page>=4){year=+data.data.slice(0,4);month='';car=''}
+ modal.close();await refresh()
+ }catch(err){out.textContent=err.message}
+ finally{modal.oncancel=null;save.disabled=false;f.querySelector('button').disabled=false}
+ }
+ modal.showModal()
+}
+async function removeRow(id){
+ if(!confirm('Excluir este registro? Esta ação é permanente.'))return
+ try{await request('/rest/v1/rn_'+tables[page]+'?id=eq.'+id,null,'DELETE');await refresh()}catch(err){alert(err.message)}
+}
+async function refresh(){try{await loadData()}catch(err){alert('Não foi possível atualizar. '+err.message)}}
+login()

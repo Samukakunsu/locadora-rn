@@ -1,0 +1,32 @@
+/* ===== Locadora de Carros RN — identidade visual própria (sem framework) ===== */
+/* Fontes Barlow (SIL OFL) embutidas em assets/fontes: funcionam offline */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-style: normal; font-display: swap; src: url('fontes/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('fontes/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('fontes/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 400; font-style: normal; font-display: swap; src: url('fontes/barlow-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-style: normal; font-display: swap; src: url('fontes/barlow-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-style: normal; font-display: swap; src: url('fontes/barlow-latin-600-normal.woff2') format('woff2'); }
+
+:root {
+  --ink: #14171c; --paper: #f2f0eb; --surface: #ffffff;
+  --line: #dcd8cd; --line-2: #ebe8df;
+  --texto: #1b1e24; --suave: #696c75;
+  --accent: #c8321f; --accent-2: #a82818;
+  --ok: #1d7a52; --warn: #b4741a; --erro: #b3261e; --azul: #2a62b8;
+  --btn: #14171c; --g-rec: #1b1e24;
+  --f-titulo: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --f-corpo: 'Barlow', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --lateral: 264px;
+  color-scheme: light;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px var(--f-corpo);color:var(--ink)}
+header,.row,nav,.brand{display:flex;align-items:center;gap:12px}header{background:var(--ink);color:white;padding:18px 5%;justify-content:space-between;flex-wrap:wrap}
+.brand,h1,h2,strong{font:600 26px var(--f-titulo)}.brand img{width:48px}.brand{line-height:1}small,label{font:500 14px var(--f-corpo);color:var(--suave)}.brand small{display:block;color:#ccc;letter-spacing:2px;font-size:11px;margin-top:5px}
+nav{overflow:auto}button,input,select,textarea{font:500 16px var(--f-corpo);border:1px solid var(--line);border-radius:7px;background:white;padding:10px 13px;color:inherit}button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--accent);color:var(--accent)}nav button,header button{background:transparent;color:#ddd;border-color:transparent}header button:hover,.active,.primary,.primary:hover{background:var(--accent);color:#fff}
+section{width:min(90%,1260px);margin:34px auto}.row{flex-wrap:wrap;margin:18px 0}h1{font-size:40px;margin:0 auto 0 0}h2{margin:0 auto 0 0}.cards,.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px}
+article,dialog,.box{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}strong{display:block;font-size:clamp(23px,2.3vw,36px);margin-top:8px}.dark{background:var(--ink);color:white}.dark small{color:#ddd}.red,output{color:var(--accent)}.green{color:var(--ok)}
+.box{overflow:auto;padding:0}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}td,th{padding:13px 17px;border-bottom:1px solid var(--line-2)}th{font-size:14px;color:var(--suave);background:#faf9f6}td button{padding:6px 10px;margin-right:5px}tr:last-child td{border:0}
+dialog{width:min(94%,620px);color:inherit}dialog::backdrop{background:#10162099}label{display:block}label>*{display:block;width:100%;margin:6px 0 12px;color:var(--ink)}.login{width:min(92%,405px);margin:12vh auto;padding:32px}.login h1{margin:30px 0 18px}.login button{width:100%}output{display:block;margin-top:12px}
+.plot{display:flex;align-items:end;gap:2%;height:190px;border-bottom:1px solid #ddd;background:repeating-linear-gradient(#eee 0 1px,transparent 1px 25%);margin:28px 0 36px}.plot div{flex:1;display:flex;align-items:end;justify-content:center;position:relative;height:100%}.plot i{width:34%;background:var(--ink);border-radius:4px 4px 0 0}.plot i+i{background:var(--accent)}.plot small{position:absolute;top:105%;font-size:12px}.split{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin:16px 0}p{line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:800px){nav{order:3;width:100%;gap:2px}nav button{padding:9px}section{margin:20px auto}.split{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr;gap:8px}article{padding:14px}strong{font-size:21px;overflow-wrap:anywhere}h1{font-size:32px}input,select{max-width:100%}.plot small{font-size:10px}}
+@media print{header,button,input,select{display:none}.box{overflow:visible}section{width:100%}td,th{padding:4px;font-size:12px}}
