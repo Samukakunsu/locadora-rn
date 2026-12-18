@@ -136,7 +136,7 @@ function list(){
 }
 function render(){
  const financial=!page||page>=4
- main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar Excel','excel()','primary')+btn('CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+ main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar planilha (.xlsx)','excel()','primary')+btn('CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
 function exportTables(){
@@ -202,31 +202,56 @@ function workbook(tables){
  files['_rels/.rels']=links(link(1,'officeDocument','xl/workbook.xml'))
  files['xl/workbook.xml']='<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+tables.map((t,i)=>'<sheet name="'+xml(t.title)+'" sheetId="'+(i+1)+'" r:id="r'+i+'"/>').join('')+'</sheets></workbook>'
  files['xl/_rels/workbook.xml.rels']=links(link('S','styles','styles.xml')+tables.map((t,i)=>link(i,'worksheet','worksheets/sheet'+i+'.xml')).join(''))
- const fonts=['202B38','FFFFFF','FFFFFF','CCD7E4','123C36'].map((c,i)=>'<font>'+(i&&i!==3?'<b/>':'')+'<sz val="'+(i===2?16:11)+'"/><color rgb="FF'+c+'"/><name val="Calibri"/></font>')
- const fills=['none','gray125','17212F','B93525','F1F5F9','D8F0E8'].map((c,i)=>'<fill>'+(i<2?'<patternFill patternType="'+c+'"/>':'<patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill>')+'</fill>')
- const styles=[[0,0],[2,2],[3,2],[1,3],[0,4],[0,0,164],[0,4,164],[4,5],[4,5,164]].map(([font,fill,num=0])=>'<xf xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" numFmtId="'+num+'" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>')
- files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/></numFmts><fonts count="5">'+fonts.join('')+'</fonts><fills count="6">'+fills.join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ const fonts=[['233449',11],['FFFFFF',11,1],['FFFFFF',18,1],['CFDCE9',10],['17304A',14,1],['08644F',14,1],['A63020',14,1],['435975',10,1],['08644F',11,1],['A63020',11,1],['23598A',11,1]].map(([color,size,bold])=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Calibri"/></font>')
+ const fills=['none','gray125','17283D','BE3927','F2F6FA','E5F6F0','FCEDE9','E7EFF9','294460'].map((c,i)=>'<fill>'+(i<2?'<patternFill patternType="'+c+'"/>':'<patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill>')+'</fill>')
+ const styles=[[0,0],[2,2],[3,2],[1,8],[0,4],[0,0,164],[0,4,164],[7,7],[4,7,164],[5,5,164],[6,6,164],[8,5,0,'center'],[9,6,0,'center'],[10,7,0,'center'],[2,3,0,'center'],[4,7],[7,5],[7,6],[0,0,165],[0,4,165],[0,0,166],[0,4,166]].map(([font,fill,num=0,align])=>'<xf xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" numFmtId="'+num+'" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment horizontal="'+(align||(num?'right':'left'))+'" indent="'+(align?0:1)+'" vertical="center" wrapText="1"/></xf>')
+ files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0"/></numFmts><fonts count="11">'+fonts.join('')+'</fonts><fills count="9">'+fills.join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="22">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
  const col=i=>String.fromCharCode(65+i)
  const cell=(ref,v,s)=>'<c r="'+ref+'" s="'+s+'" '+(typeof v==='number'?'><v>'+v+'</v>':'t="inlineStr"><is><t xml:space="preserve">'+xml(String(v).slice(0,32767))+'</t></is>')+'</c>'
  const row=(n,h,c)=>'<row r="'+n+'" ht="'+h+'" customHeight="1">'+c+'</row>'
  tables.forEach(({head,rows,title,context},i)=>{
-  const last=col(head.length-1),end=rows.length+3
-  const widths=head.map(h=>Math.max(17,h.length+4))
-  const sums=head.map(()=>0),cash=head.map(h=>['Mensal','Caução','Valor','Receitas','Despesas','Saldo'].includes(h))
-  let body=row(1,34,cell('A1','  RN   /   '+title,1))+row(2,24,cell('A2','  '+[context,rows.length+' registros',date(today())].filter(Boolean).join('   •   '),2))+row(3,25,head.map((h,j)=>cell(col(j)+'3',h,3)).join(''))
+  const last=col(head.length-1),prev=col(head.length-2),end=rows.length+5
+  const cash=head.map(h=>['Mensal','Caução','Valor','Receitas','Despesas','Saldo'].includes(h))
+  const widths=head.map((h,j)=>Math.max(cash[j]?25:19,h.length+8,({Veículo:32,Cliente:28,Nome:32,Descrição:40,Mês:24})[h]||0))
+  const sums=head.map(()=>0)
+  for(const r of rows)r.forEach((v,j)=>{widths[j]=Math.max(widths[j],Math.min(50,v.length+6))})
+  let detail=''
   rows.forEach((r,k)=>{
-   body+=row(k+4,Math.min(180,22*Math.max(1,...r.map(v=>Math.ceil(v.length/45)))),r.map((v,j)=>{
-    widths[j]=Math.max(widths[j],Math.min(52,v.length+5))
-    const amount=Number(v.replace(/[^0-9,-]/g,'').replace(',','.'))
-    if(cash[j]&&v.includes('R$')&&Number.isFinite(amount)){
-     sums[j]+=Math.round(amount*100)
-     return cell(col(j)+(k+4),amount,5+k%2)
+   const lines=Math.max(1,...r.map((v,j)=>v.split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/(widths[j]-6))),0)))
+   detail+=row(k+6,Math.min(400,10+16*lines),r.map((v,j)=>{
+    const ref=col(j)+(k+6),h=head[j],alt=k%2
+    if(cash[j]&&v.includes('R$')){
+     const amount=Number(v.replace(/[^0-9,-]/g,'').replace(',','.'))
+     if(Number.isFinite(amount)){sums[j]+=Math.round(amount*100);return cell(ref,amount,5+alt)}
     }
-    return cell(col(j)+(k+4),v,k%2?4:0)
+    if(['Data','Início','Fim'].includes(h)&&/^\d{2}\/\d{2}\/\d{4}$/.test(v)){
+     const [d,m,y]=v.split('/').map(Number)
+     return cell(ref,Date.UTC(y,m-1,d)/86400000+25569,18+alt)
+    }
+    if((h.startsWith('KM')||h==='Última troca')&&/^\d+$/.test(v))return cell(ref,Number(v),20+alt)
+    if(['Situação','Devolvida','Fim'].includes(h)){
+     const style=({'Disponível':11,'Alugado':13,'Inativo':12,'Sim':11,'Não':12,'Em aberto':13})[v]
+     if(style)return cell(ref,v,style)
+    }
+    return cell(ref,v,alt?4:0)
    }).join(''))
   })
-  if(rows.length&&cash.some(Boolean))body+=row(end+1,27,head.map((h,j)=>cash[j]?'<c r="'+col(j)+(end+1)+'" s="8"><f>SUBTOTAL(109,'+col(j)+'4:'+col(j)+end+')</f><v>'+sums[j]/100+'</v></c>':cell(col(j)+(end+1),j?'':'TOTAL',7)).join(''))
-  files['xl/worksheets/sheet'+i+'.xml']='<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A3:'+last+end+'"/><mergeCells count="2"><mergeCell ref="A1:'+last+'1"/><mergeCell ref="A2:'+last+'2"/></mergeCells></worksheet>'
+  const positive=j=>head[j]==='Receitas'||(head[j]==='Valor'&&title==='Receitas')||(head[j]==='Saldo'&&sums[j]>=0)
+  const negative=j=>head[j]==='Despesas'||(head[j]==='Valor'&&title==='Despesas')||(head[j]==='Saldo'&&sums[j]<0)
+  const formula=(ref,style,fn,j,value)=>rows.length?'<c r="'+ref+'" s="'+style+'"><f>SUBTOTAL('+fn+','+col(j)+'6:'+col(j)+end+')</f><v>'+value+'</v></c>':cell(ref,0,style)
+  const first=cash.indexOf(true),span=first<0?head.length:first
+  const merges=['A1:'+prev+'1','A2:'+last+'2']
+  if(span>1)merges.push('A3:'+col(span-1)+'3','A4:'+col(span-1)+'4')
+  let labels=cell('A3','REGISTROS VISÍVEIS',7),values=formula('A4',15,103,0,rows.length)
+  cash.forEach((isCash,j)=>{
+   if(!isCash)return
+   labels+=cell(col(j)+'3',head[j]==='Valor'?'VALOR TOTAL':head[j].toUpperCase(),positive(j)?16:negative(j)?17:7)
+   values+=formula(col(j)+'4',positive(j)?9:negative(j)?10:8,109,j,sums[j]/100)
+  })
+  const body=row(1,40,cell('A1',title,1)+cell(last+'1','RN',14))+
+   row(2,26,cell('A2',['Locadora de Carros RN',context,'Emitido em '+date(today())].filter(Boolean).join('    •    '),2))+
+   row(3,22,labels)+row(4,32,values)+row(5,28,head.map((h,j)=>cell(col(j)+'5',h,3)).join(''))+detail
+  files['xl/worksheets/sheet'+i+'.xml']='<worksheet xmlns="'+ns+'"><sheetPr><tabColor rgb="FFBE3927"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A5:'+last+end+'"/><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;LLocadora RN&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>'
  })
  return packWorkbook(files)
 }
