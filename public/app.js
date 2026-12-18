@@ -103,15 +103,16 @@ function records(){
  return page>=4?period(page):db[page]
 }
 function dateControl(k,l,attr,value){
- const years=Array.from({length:111},(_,i)=>1990+i)
- const y=value?.slice(0,4)
- return '<div><label>'+l.replaceAll('_',' ')+'<input type="date" style="min-width:0" '+attr+' value="'+esc(value)+'" oninput="this.closest(&quot;div&quot;).querySelector(&quot;select&quot;).value=this.value.slice(0,4)"></label>'+
- '<label>Ano · '+l.replaceAll('_',' ')+'<select onchange="changeDateYear(this)">'+option('','Sem data',y)+quickYears.map(n=>option(n,n,y)).join('')+'<optgroup label="Outros anos">'+years.filter(n=>!quickYears.includes(n)).map(n=>option(n,n,y)).join('')+'</optgroup></select></label></div>'
+ const label=l.replaceAll('_',' ')
+ return '<div><label>'+label+'<input type="date" style="min-width:0" '+attr+' value="'+esc(value)+'" oninput="this.parentElement.nextElementSibling.firstElementChild.value=this.value.slice(0,4)"></label>'+
+ '<label>Ano · '+label+'<input type="text" inputmode="numeric" maxlength="4" pattern="[1-9][0-9]{3}" title="Digite o ano com quatro números" placeholder="AAAA" value="'+esc(value?.slice(0,4))+'" oninput="changeDateYear(this)"></label></div>'
 }
-function changeDateYear(select){
- const input=select.closest('div').querySelector('input')
- const start=select.form.elements.data_inicio?.value
- input.value=select.value?withYear(input.value||start||today(),select.value):''
+function changeDateYear(field){
+ const input=field.closest('div').querySelector('input[type=date]')
+ if(!field.value){input.value='';return}
+ if(!/^[1-9][0-9]{3}$/.test(field.value))return
+ const start=field.form.elements.data_inicio?.value
+ input.value=withYear(input.value||start||today(),field.value)
 }
 function list(){
  const heads=[null,['Veículo','Ano','KM atual','Última troca','Situação'],['Nome','Telefone','CPF','CNH'],['Veículo','Cliente','Início','Fim','Mensal','Caução','KM rodados'],['Data','Veículo','Tipo','Valor','Descrição'],['Data','Veículo','Categoria','Valor','Descrição']]
