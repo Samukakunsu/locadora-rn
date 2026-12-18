@@ -93,7 +93,7 @@ function list(){
 }
 function render(){
  const financial=!page||page>=4
- const years=[...new Set([year,+today().slice(0,4),...db[4].concat(db[5]).map(x=>+x.data.slice(0,4))])].sort().reverse()
+ const years=[...new Set([2026,2027,2028,2029,2030,year,+today().slice(0,4),...db[4].concat(db[5]).map(x=>+x.data.slice(0,4))])].sort().reverse()
  main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+(financial?'<select aria-label="Ano" onchange="year=+this.value;render()">'+years.map(y=>option(y,y,year)).join('')+'</select><select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
