@@ -31,12 +31,20 @@ async function request(path,body,method=body?'POST':'GET',token=session?.access_
 }
 function login(){
  session=null;db=[];modal.close()
- main.innerHTML='<article class="login">'+branding()+'<h1>Acessar sistema</h1><form><label>E-mail<input type="email" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
+ main.innerHTML='<article class="login">'+branding()+'<h1>Acessar sistema</h1><form><label>Usuário ou e-mail<input type="text" value="Nobre" autocapitalize="none" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
  if(!window.config){$('output').textContent='Configure as duas variáveis na Vercel e faça o deploy.';$('button').disabled=true;return}
  $('form').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f[2].disabled=true
  try{
- session=await request('/auth/v1/token?grant_type=password',{email:f[0].value.trim(),password:f[1].value},'POST',null)
+ const username=f[0].value.trim(),password=f[1].value
+ if(username.toLowerCase()==='nobre'){
+  const res=await fetch('/api/nobre',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})})
+  const result=await res.json()
+  if(!res.ok||!result.access_token)throw Error(result.message||'Confira a senha.')
+  session=result
+ }else if(username.includes('@')){
+  session=await request('/auth/v1/token?grant_type=password',{email:username,password},'POST',null)
+ }else throw Error('Use Nobre ou o e-mail cadastrado.')
  if(!(await request('/rest/v1/rn_acesso?select=usuario')).length)throw Error('Usuário sem permissão. Confira rn_acesso.')
  await loadData()
  }catch(err){session=null;f.querySelector('output').textContent=err.message;f[2].disabled=false}
@@ -128,13 +136,104 @@ function list(){
 }
 function render(){
  const financial=!page||page>=4
- main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+ main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar Excel','excel()','primary')+btn('CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
-function csv(){
- const rows=[...document.querySelectorAll('tr:not([hidden])')].map(r=>[...r.cells].filter(c=>!c.querySelector('button')&&c.textContent!=='Ações').map(c=>'"'+c.innerText.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';'))
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download=names[page]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+function exportTables(){
+ return [...document.querySelectorAll('section table')].map((table,i)=>{
+  const head=[...table.tHead.rows[0].cells].map(c=>c.textContent).filter(h=>h!=='Ações')
+  const rows=[...table.tBodies[0].rows].filter(r=>!r.hidden).map(r=>[...r.cells].slice(0,head.length).map(c=>c.innerText))
+  if(head.includes('Caução')){
+   head.push('Devolvida')
+   for(const row of rows){const [amount,flag]=row[5].split(' · ');row[5]=amount;row.push(flag?'Sim':'Não')}
+  }
+  const title=page===6||!page?(i?'Resumo anual':'Por veículo'):names[page]
+  const context=(!page||page>=4)?[year,i||!month?'Ano inteiro':months[month-1],car?vehicle(by(1,car)):'Toda a frota'].join('   •   '):page===3&&rentalYear?'Ano '+rentalYear:page===1&&modelYear?'Modelo '+modelYear:''
+  return {title,head,rows,context}
+ })
 }
+function downloadFile(data,type,extension){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type}))
+ a.download='RN - '+names[page]+'.'+extension
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function csv(){
+ const line=row=>row.map(v=>'"'+v.replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')
+ const blocks=exportTables().map(t=>[t.head,...t.rows].map(line).join('\r\n'))
+ downloadFile('\ufeff'+blocks.join('\r\n\r\n'),'text/csv;charset=utf-8','csv')
+}
+// Arquivo ZIP sem compressão para os componentes XML da pasta de trabalho.
+function packWorkbook(files){
+ const encode=s=>new TextEncoder().encode(s)
+ const parts=[],directory=[]
+ let offset=0
+ function header(...values){
+  const bytes=[]
+  for(const [v,n] of values)for(let i=0;i<n;i++)bytes.push((v>>>(8*i))&255)
+  return Uint8Array.from(bytes)
+ }
+ for(const [path,text] of Object.entries(files)){
+  const name=encode(path),data=encode(text)
+  let crc=-1
+  for(const b of data){
+   crc^=b
+   for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+  }
+  const fields=[[20,2],[0,2],[0,2],[0,2],[33,2],[~crc,4],[data.length,4],[data.length,4],[name.length,2],[0,2]]
+  const local=header([0x04034b50,4],...fields)
+  parts.push(local,name,data)
+  directory.push(header([0x02014b50,4],[20,2],...fields,[0,2],[0,2],[0,2],[0,4],[offset,4]),name)
+  offset+=local.length+name.length+data.length
+ }
+ const count=directory.length/2,size=directory.reduce((a,b)=>a+b.length,0)
+ return new Blob([...parts,...directory,header([0x06054b50,4],[0,2],[0,2],[count,2],[count,2],[size,4],[offset,4],[0,2])])
+}
+function workbook(tables){
+ const xml=s=>esc(String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''))
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+ const links=body=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+body+'</Relationships>'
+ const link=(id,type,path)=>'<Relationship Id="r'+id+'" Type="'+rel+'/'+type+'" Target="'+path+'"/>'
+ const override=(path,type)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+type+'+xml"/>'
+ const files={}
+ files['[Content_Types].xml']='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+override('workbook','sheet.main')+override('styles','styles')+tables.map((t,i)=>override('worksheets/sheet'+i,'worksheet')).join('')+'</Types>'
+ files['_rels/.rels']=links(link(1,'officeDocument','xl/workbook.xml'))
+ files['xl/workbook.xml']='<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+tables.map((t,i)=>'<sheet name="'+xml(t.title)+'" sheetId="'+(i+1)+'" r:id="r'+i+'"/>').join('')+'</sheets></workbook>'
+ files['xl/_rels/workbook.xml.rels']=links(link('S','styles','styles.xml')+tables.map((t,i)=>link(i,'worksheet','worksheets/sheet'+i+'.xml')).join(''))
+ const fonts=['202B38','FFFFFF','FFFFFF','CCD7E4','123C36'].map((c,i)=>'<font>'+(i&&i!==3?'<b/>':'')+'<sz val="'+(i===2?16:11)+'"/><color rgb="FF'+c+'"/><name val="Calibri"/></font>')
+ const fills=['none','gray125','17212F','B93525','F1F5F9','D8F0E8'].map((c,i)=>'<fill>'+(i<2?'<patternFill patternType="'+c+'"/>':'<patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill>')+'</fill>')
+ const styles=[[0,0],[2,2],[3,2],[1,3],[0,4],[0,0,164],[0,4,164],[4,5],[4,5,164]].map(([font,fill,num=0])=>'<xf xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" numFmtId="'+num+'" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>')
+ files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/></numFmts><fonts count="5">'+fonts.join('')+'</fonts><fills count="6">'+fills.join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ const col=i=>String.fromCharCode(65+i)
+ const cell=(ref,v,s)=>'<c r="'+ref+'" s="'+s+'" '+(typeof v==='number'?'><v>'+v+'</v>':'t="inlineStr"><is><t xml:space="preserve">'+xml(String(v).slice(0,32767))+'</t></is>')+'</c>'
+ const row=(n,h,c)=>'<row r="'+n+'" ht="'+h+'" customHeight="1">'+c+'</row>'
+ tables.forEach(({head,rows,title,context},i)=>{
+  const last=col(head.length-1),end=rows.length+3
+  const widths=head.map(h=>Math.max(17,h.length+4))
+  const sums=head.map(()=>0),cash=head.map(h=>['Mensal','Caução','Valor','Receitas','Despesas','Saldo'].includes(h))
+  let body=row(1,34,cell('A1','  RN   /   '+title,1))+row(2,24,cell('A2','  '+[context,rows.length+' registros',date(today())].filter(Boolean).join('   •   '),2))+row(3,25,head.map((h,j)=>cell(col(j)+'3',h,3)).join(''))
+  rows.forEach((r,k)=>{
+   body+=row(k+4,Math.min(180,22*Math.max(1,...r.map(v=>Math.ceil(v.length/45)))),r.map((v,j)=>{
+    widths[j]=Math.max(widths[j],Math.min(52,v.length+5))
+    const amount=Number(v.replace(/[^0-9,-]/g,'').replace(',','.'))
+    if(cash[j]&&v.includes('R$')&&Number.isFinite(amount)){
+     sums[j]+=Math.round(amount*100)
+     return cell(col(j)+(k+4),amount,5+k%2)
+    }
+    return cell(col(j)+(k+4),v,k%2?4:0)
+   }).join(''))
+  })
+  if(rows.length&&cash.some(Boolean))body+=row(end+1,27,head.map((h,j)=>cash[j]?'<c r="'+col(j)+(end+1)+'" s="8"><f>SUBTOTAL(109,'+col(j)+'4:'+col(j)+end+')</f><v>'+sums[j]/100+'</v></c>':cell(col(j)+(end+1),j?'':'TOTAL',7)).join(''))
+  files['xl/worksheets/sheet'+i+'.xml']='<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A3:'+last+end+'"/><mergeCells count="2"><mergeCell ref="A1:'+last+'1"/><mergeCell ref="A2:'+last+'2"/></mergeCells></worksheet>'
+ })
+ return packWorkbook(files)
+}
+function excel(){
+ downloadFile(workbook(exportTables()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx')
+}
+
 
 const singular=['','Veículo','Cliente','Locação','Receita','Despesa']
 const fields=[null,
