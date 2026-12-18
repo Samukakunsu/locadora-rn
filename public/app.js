@@ -31,7 +31,7 @@ async function request(path,body,method=body?'POST':'GET',token=session?.access_
 }
 function login(){
  session=null;db=[];modal.close()
- main.innerHTML='<article class="login">'+brand+'<h1>Acessar sistema</h1><form><label>E-mail<input type="email" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
+ main.innerHTML='<article class="login">'+branding()+'<h1>Acessar sistema</h1><form><label>E-mail<input type="email" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
  if(!window.config){$('output').textContent='Configure as duas variáveis na Vercel e faça o deploy.';$('button').disabled=true;return}
  $('form').onsubmit=async e=>{
  e.preventDefault();const f=e.target;f[2].disabled=true
@@ -94,7 +94,7 @@ function list(){
 function render(){
  const financial=!page||page>=4
  const years=[...new Set([year,+today().slice(0,4),...db[4].concat(db[5]).map(x=>+x.data.slice(0,4))])].sort().reverse()
- main.innerHTML='<header>'+brand+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+btn('Sair','logout()')+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+(financial?'<select aria-label="Ano" onchange="year=+this.value;render()">'+years.map(y=>option(y,y,year)).join('')+'</select><select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+ main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+(financial?'<select aria-label="Ano" onchange="year=+this.value;render()">'+years.map(y=>option(y,y,year)).join('')+'</select><select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
 function csv(){
@@ -152,4 +152,120 @@ async function removeRow(id){
  try{await request('/rest/v1/rn_'+tables[page]+'?id=eq.'+id,null,'DELETE');await refresh()}catch(err){alert(err.message)}
 }
 async function refresh(){try{await loadData()}catch(err){alert('Não foi possível atualizar. '+err.message)}}
+const logoKey='rn.logo.'+window.config?.url
+const standardLogo='marca/logo-padrao.svg'
+const validLogo=s=>typeof s==='string'&&s.length<=180000&&/^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(s)
+let logo=standardLogo,shared=false
+try{const cached=localStorage.getItem(logoKey);if(validLogo(cached))logo=cached}catch{}
+function branding(){
+ return brand.replace('marca/logo-padrao.svg',logo).replace('<img ','<img style="width:auto;max-width:108px;height:48px;object-fit:contain" ')
+}
+const logoSQL=`begin;
+create table public.rn_marca (
+ id integer primary key check (id=1),
+ logo text check (length(logo)<=180000)
+);
+alter table public.rn_marca enable row level security;
+revoke all on public.rn_marca from public,anon,authenticated;
+grant select (id,logo) on public.rn_marca to anon,authenticated;
+grant update (logo) on public.rn_marca to authenticated;
+create policy ver_logo on public.rn_marca for select to anon,authenticated using (true);
+create policy editar_logo on public.rn_marca for update to authenticated
+ using (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())))
+ with check (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())));
+insert into public.rn_marca(id) values(1);
+commit;`
+const logoPath='/rest/v1/rn_marca?id=eq.1&select=logo'
+function displayLogo(value){
+ logo=validLogo(value)?value:standardLogo
+ document.querySelectorAll('.brand img').forEach(img=>img.src=logo)
+}
+async function fetchLogo(){
+ if(!window.config)return
+ try{
+  const rows=await request(logoPath,null,'GET',null)
+  if(rows?.length===1){shared=true;displayLogo(rows[0].logo)}
+ }catch{/* A tabela compartilhada é opcional. */}
+}
+async function convertLogo(file){
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5242880)throw Error('Escolha PNG, JPEG ou WebP de até 5 MB.')
+ const img=await createImageBitmap(file)
+ try{
+  const canvas=document.createElement('canvas')
+  for(const w of [480,320,200]){
+   const scale=Math.min(1,w/img.width,w/2/img.height)
+   canvas.width=Math.max(1,Math.round(img.width*scale))
+   canvas.height=Math.max(1,Math.round(img.height*scale))
+   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+   const data=canvas.toDataURL('image/webp',0.9)
+   if(validLogo(data))return data
+  }
+  throw Error('Escolha uma imagem menor.')
+ }finally{img.close()}
+}
+function preferences(){
+ modal.innerHTML=`<div class="row"><h2>Configurações</h2>${btn('Fechar','modal.close()')}</div>
+ <h3>Logo da locadora</h3>
+ <div class="row"><img id="preview" alt="Prévia da logo" style="object-fit:contain;background:#14171c;border-radius:8px;padding:6px" width="128" height="72" src="${logo}">
+ <small>PNG, JPEG ou WebP até 5 MB<br>${shared?'Visível no login público e no painel da equipe.':'Salva apenas neste navegador.'}</small></div>
+ <label>Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <button id="saveLogo" class="primary" disabled>Salvar logo</button> <button id="resetLogo">Restaurar padrão</button>
+ <output id="logoMsg" role="status"></output>
+ ${shared?'':'<details><summary>Compartilhar a logo entre dispositivos</summary><p>Execute este SQL uma vez no Supabase e recarregue a página. Depois, envie a imagem novamente. A logo ficará pública no login e os usuários autorizados poderão alterá-la.</p><textarea readonly rows="5" style="width:100%" onclick="this.select()">'+esc(logoSQL)+'</textarea></details>'}
+ <hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
+ <form><h2>Alterar minha senha</h2><p>${esc(session.user.email)}</p>
+ <label>Senha atual<input type="password" autocomplete="current-password" required></label>
+ <label>Nova senha (mínimo de 8 caracteres)<input type="password" autocomplete="new-password" minlength="8" required></label>
+ <label>Confirme a nova senha<input type="password" autocomplete="new-password" required></label>
+ <button class="primary">Alterar senha</button><output role="status"></output></form>`
+ const form=modal.querySelector('form'),file=modal.querySelector('[type=file]'),save=$('#saveLogo'),reset=$('#resetLogo'),preview=$('#preview'),msg=$('#logoMsg')
+ let pending=null,busy=false
+ function lock(state){
+  busy=state
+  modal.querySelectorAll('button,input').forEach(el=>el.disabled=state)
+  save.disabled=state||!pending
+ }
+ modal.oncancel=e=>{if(busy)e.preventDefault()}
+ modal.onclose=()=>{form.reset();modal.oncancel=null;modal.onclose=null}
+ file.onchange=async()=>{
+  pending=null;msg.textContent='';lock(true)
+  try{if(file.files[0])pending=await convertLogo(file.files[0])}
+  catch(err){msg.textContent=err.message}
+  finally{preview.src=pending||logo;lock(false)}
+ }
+ async function change(value){
+  if(shared&&!confirm('Aplicar esta alteração à logo pública da locadora?'))return
+  lock(true)
+  try{
+   if(shared)await request(logoPath,{logo:value},'PATCH')
+   else if(value)localStorage.setItem(logoKey,value)
+   else localStorage.removeItem(logoKey)
+   displayLogo(value);preview.src=logo;pending=null;file.value=''
+   msg.textContent=value?'Logo salva.':'Logo padrão restaurada.'
+  }catch(err){msg.textContent='Falha ao salvar. '+err.message}
+  finally{lock(false)}
+ }
+ save.onclick=()=>change(pending)
+ reset.onclick=()=>change(null)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const [old,next,repeat]=form.elements,out=form.querySelector('output')
+  if(next.value!==repeat.value){out.textContent='As novas senhas não coincidem.';return}
+  if(next.value===old.value){out.textContent='Escolha uma senha diferente da atual.';return}
+  lock(true);out.textContent='Verificando…'
+  let check
+  try{
+   check=await request('/auth/v1/token?grant_type=password',{email:session.user.email,password:old.value},'POST',null)
+   if(check.user.id!==session.user.id||!check.access_token)throw Error('Conta inválida.')
+   await request('/auth/v1/user',{password:next.value,current_password:old.value},'PUT',check.access_token)
+   form.reset();alert('Senha alterada. Entre novamente com a nova senha.');logout()
+  }catch(err){out.textContent=err.message==='E-mail ou senha incorretos.'?'Senha atual incorreta.':err.message}
+  finally{
+   if(check?.access_token)request('/auth/v1/logout?scope=local',null,'POST',check.access_token).catch(()=>{})
+   lock(false)
+  }
+ }
+ modal.showModal()
+}
 login()
+fetchLogo()
