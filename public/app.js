@@ -42,7 +42,7 @@ function login(){
  }catch(err){session=null;f.querySelector('output').textContent=err.message;f[2].disabled=false}
  }
 }
-function logout(){request('/auth/v1/logout?scope=local',null,'POST').catch(()=>{});page=0;car=month='';login()}
+function logout(){request('/auth/v1/logout?scope=local',null,'POST').catch(()=>{});page=0;car=month=rentalYear=modelYear='';login()}
 async function loadData(){
  const next=[null],uid=session.user.id
  for(const table of tables.slice(1)){
@@ -79,9 +79,43 @@ function dashboard(){
  if(page===6)html+='<div class="row"><h2>Resumo anual · '+year+'</h2></div>'+grid(['Mês',...cols],monthly.map((r,i)=>[months[i],...r.map(money)]))
  return html
 }
+const quickYears=[2026,2027,2028,2029,2030]
+let rentalYear='',modelYear=''
+function withYear(date,y,m=+date.slice(5,7)){
+ const day=Math.min(+date.slice(8),new Date(Date.UTC(+y,m,0)).getUTCDate())
+ return [y,String(m).padStart(2,'0'),String(day).padStart(2,'0')].join('-')
+}
+function yearBar(){
+ if(page===2)return ''
+ const filter=page===3?'rentalYear':page===1?'modelYear':'year'
+ const selected=page===3?rentalYear:page===1?modelYear:year
+ const label=page===3?'Locações no ano':page===1?'Ano do veículo':'Ano'
+ const choices=page===1?db[1].map(v=>v.ano):page===3?db[3].flatMap(x=>[x.data_inicio,x.data_fim].filter(Boolean).map(d=>+d.slice(0,4))):db[4].concat(db[5]).map(x=>+x.data.slice(0,4))
+ const all=[...new Set([...quickYears,...choices,selected,+today().slice(0,4)].filter(Boolean))].sort((a,b)=>b-a)
+ return '<div class="row" aria-label="'+label+'"><b>'+label+'</b>'+
+ (page===1||page===3?btn('Todos',filter+"='';render()",selected?'':'active'):'')+
+ quickYears.map(y=>btn(y,filter+'='+y+';render()',selected==y?'active':'')).join('')+
+ '<select aria-label="'+label+'" onchange="'+filter+'=+this.value;render()">'+(!selected?option('','Todos',''):'')+all.map(y=>option(y,y,selected)).join('')+'</select></div>'
+}
+function records(){
+ if(page===1&&modelYear)return db[1].filter(v=>v.ano==modelYear)
+ if(page===3&&rentalYear)return db[3].filter(x=>+x.data_inicio.slice(0,4)<=rentalYear&&(!x.data_fim||+x.data_fim.slice(0,4)>=rentalYear))
+ return page>=4?period(page):db[page]
+}
+function dateControl(k,l,attr,value){
+ const years=Array.from({length:111},(_,i)=>1990+i)
+ const y=value?.slice(0,4)
+ return '<div><label>'+l.replaceAll('_',' ')+'<input type="date" style="min-width:0" '+attr+' value="'+esc(value)+'" oninput="this.closest(&quot;div&quot;).querySelector(&quot;select&quot;).value=this.value.slice(0,4)"></label>'+
+ '<label>Ano · '+l.replaceAll('_',' ')+'<select onchange="changeDateYear(this)">'+option('','Sem data',y)+quickYears.map(n=>option(n,n,y)).join('')+'<optgroup label="Outros anos">'+years.filter(n=>!quickYears.includes(n)).map(n=>option(n,n,y)).join('')+'</optgroup></select></label></div>'
+}
+function changeDateYear(select){
+ const input=select.closest('div').querySelector('input')
+ const start=select.form.elements.data_inicio?.value
+ input.value=select.value?withYear(input.value||start||today(),select.value):''
+}
 function list(){
  const heads=[null,['Veículo','Ano','KM atual','Última troca','Situação'],['Nome','Telefone','CPF','CNH'],['Veículo','Cliente','Início','Fim','Mensal','Caução','KM rodados'],['Data','Veículo','Tipo','Valor','Descrição'],['Data','Veículo','Categoria','Valor','Descrição']]
- const rows=(page>=4?period(page):db[page]).map(x=>{
+ const rows=records().map(x=>{
  let r
  if(page===1)r=[esc(vehicle(x)),x.ano,x.km_atual,x.km_ultima_troca_oleo??'—',fleetStatus(x)]
  if(page===2)r=[x.nome,x.telefone,x.cpf,x.cnh].map(esc)
@@ -93,8 +127,7 @@ function list(){
 }
 function render(){
  const financial=!page||page>=4
- const years=[...new Set([2026,2027,2028,2029,2030,year,+today().slice(0,4),...db[4].concat(db[5]).map(x=>+x.data.slice(0,4))])].sort().reverse()
- main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+(financial?'<select aria-label="Ano" onchange="year=+this.value;render()">'+years.map(y=>option(y,y,year)).join('')+'</select><select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+ main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div>'+yearBar()+'<div class="row">'+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
 function csv(){
@@ -113,11 +146,16 @@ function edit(id,end=false){
  if(page>=3&&!db[1].length)return alert('Cadastre um veículo primeiro.')
  if(page===3&&!db[2].length)return alert('Cadastre um cliente primeiro.')
  const x=id?{...by(page,id)}:{ativo:1,km_atual:0,intervalo_troca_oleo:10000,caucao:0,caucao_devolvida:0,valor_mensal:0,data:today(),data_inicio:today(),veiculo_id:page>=4?car:''}
- if(end)x.data_fim=today()
+ if(!id&&page>=4)x.data=withYear(today(),year,+month||+today().slice(5,7))
+ if(!id&&page===3&&rentalYear)x.data_inicio=withYear(today(),rentalYear)
+ if(!id&&page===1&&modelYear)x.ano=modelYear
+ if(end)x.data_fim=x.data_inicio>today()?x.data_inicio:today()
  const choices={ativo:[[1,'Sim'],[0,'Não']],caucao_devolvida:[[0,'Não'],[1,'Sim']],veiculo_id:db[1].filter(v=>page!==3||v.ativo||v.id===x.veiculo_id).map(v=>[v.id,vehicle(v)]),cliente_id:db[2].map(c=>[c.id,c.nome]),locacao_id:[],tipo:['Aluguel','Outros'].map(t=>[t,t]),categoria:['Troca de óleo','Manutenção','Seguro','IPVA','Multa','ATPVE','Outros'].map(t=>[t,t])}
  const specs=fields[page].split(' ').map(s=>s.split(':'))
  modal.innerHTML='<form><div class="row"><h2>'+(end?'Encerrar':id?'Editar':'Cadastrar')+' '+singular[page].toLowerCase()+'</h2>'+btn('Cancelar','modal.close()')+'</div><div class="fields">'+specs.map(([k,l,t=''])=>{
  const attr=' name="'+k+'" '+(t.includes('*')||end&&k==='data_fim'?'required':'')
+ if(t[0]==='d')return dateControl(k,l,attr,x[k])
+ if(k==='ano')return '<label>Ano do veículo<select'+attr+'>'+option('','Selecione',x[k])+quickYears.map(n=>option(n,n,x[k])).join('')+'<optgroup label="Outros anos">'+Array.from({length:151},(_,i)=>2100-i).filter(n=>!quickYears.includes(n)).map(n=>option(n,n,x[k])).join('')+'</optgroup></select></label>'
  const input=choices[k]?'<select'+attr+'>'+((k.endsWith('_id'))?option('','Selecione',x[k]):'')+choices[k].map(([a,b])=>option(a,b,x[k])).join('')+'</select>':'<input'+attr+' value="'+esc(x[k])+'" type="'+({n:'number',m:'number',d:'date'}[t[0]]||'text')+'" '+(t[0]==='m'?'step="0.01"':t[0]==='n'?'min="0"':'')+'>'
  return '<label>'+l.replaceAll('_',' ')+input+'</label>'
  }).join('')+'</div><button class="primary">Salvar</button><output></output></form>'
@@ -133,7 +171,7 @@ function edit(id,end=false){
  for(const [k,l,t=''] of specs){
  const v=el[k].value.trim()
  if(t.includes('*')&&!v){out.textContent='Preencha '+l.replaceAll('_',' ');return}
- data[k]=!v?null:el[k].type==='number'||k.endsWith('_id')||['ativo','caucao_devolvida'].includes(k)?Number(v):v
+ data[k]=!v?null:k==='ano'||el[k].type==='number'||k.endsWith('_id')||['ativo','caucao_devolvida'].includes(k)?Number(v):v
  }
  if(page===1)data.placa=data.placa.toUpperCase().replace(/[ -]/g,'')
  if(page===3&&((data.data_fim&&data.data_fim<data.data_inicio)||(data.km_fim!=null&&data.km_fim<data.km_inicio))){out.textContent='Confira a data e o KM final.';return}
