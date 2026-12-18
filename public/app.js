@@ -91,12 +91,33 @@ function yearBar(){
  const selected=page===3?rentalYear:page===1?modelYear:year
  const label=page===3?'Locações no ano':page===1?'Ano do veículo':'Ano'
  const choices=page===1?db[1].map(v=>v.ano):page===3?db[3].flatMap(x=>[x.data_inicio,x.data_fim].filter(Boolean).map(d=>+d.slice(0,4))):db[4].concat(db[5]).map(x=>+x.data.slice(0,4))
- const all=[...new Set([...quickYears,...choices,selected,+today().slice(0,4)].filter(Boolean))].sort((a,b)=>b-a)
- return '<div class="row" aria-label="'+label+'"><b>'+label+'</b>'+
- (page===1||page===3?btn('Todos',filter+"='';render()",selected?'':'active'):'')+
- quickYears.map(y=>btn(y,filter+'='+y+';render()',selected==y?'active':'')).join('')+
- '<select aria-label="'+label+'" onchange="'+filter+'=+this.value;render()">'+(!selected?option('','Todos',''):'')+all.map(y=>option(y,y,selected)).join('')+'</select></div>'
+ const other=[...new Set([...choices,selected,+today().slice(0,4)].map(Number).filter(n=>n&&!quickYears.includes(n)))].sort((a,b)=>b-a)
+ const years=[...quickYears,...other]
+ if(page===1||page===3)years.unshift(0)
+ const buttons=years.map(y=>'<button type="button" aria-pressed="'+(Number(selected)===y)+'" onclick="'+filter+'='+y+';render()">'+(y||'Todos')+'</button>').join('')
+ return `<style>
+ .year-picker{position:relative;min-width:142px}
+ .year-picker summary{display:flex;align-items:center;justify-content:space-between;gap:30px;cursor:pointer;background:white;border:1px solid var(--line);border-radius:7px;padding:10px 14px;font-weight:600}
+ .year-picker summary::-webkit-details-marker{display:none}
+ .year-picker summary:after{content:"▾";color:var(--accent)}
+ .year-picker[open] summary{border-color:var(--accent)}
+ .year-options{position:absolute;top:calc(100% + 4px);left:0;z-index:20;width:100%;max-height:290px;overflow:auto;background:white;box-shadow:0 8px 22px #0002;border:1px solid var(--line);padding:4px;border-radius:9px}
+ .year-options button{display:block;text-align:left;width:100%;border:0;padding:9px 12px}
+ .year-options button:hover,.year-options button:focus-visible{background:#f2f0eb}
+ .year-options button[aria-pressed=true]{background:var(--accent);color:white}
+ .year-options button[aria-pressed=true]:after{content:"✓";float:right}
+ @media print{.year-options{display:none}}
+ </style><div class="row"><b>${label}</b><details class="year-picker"><summary aria-label="${label}: ${selected||'Todos'}">${selected||'Todos'}</summary><div class="year-options">${buttons}</div></details></div>`
 }
+function closeYears(event){
+ const menu=document.querySelector('.year-picker[open]')
+ if(menu&&(event.key==='Escape'||!menu.contains(event.target))){
+  menu.open=false
+  if(event.key==='Escape')menu.querySelector('summary').focus()
+ }
+}
+document.addEventListener('click',closeYears)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeYears(e)})
 function records(){
  if(page===1&&modelYear)return db[1].filter(v=>v.ano==modelYear)
  if(page===3&&rentalYear)return db[3].filter(x=>+x.data_inicio.slice(0,4)<=rentalYear&&(!x.data_fim||+x.data_fim.slice(0,4)>=rentalYear))
