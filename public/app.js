@@ -136,7 +136,7 @@ function list(){
 }
 function render(){
  const financial=!page||page>=4
- main.innerHTML='<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar planilha (.xlsx)','excel()','primary')+btn('CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
+ main.innerHTML=printLayer()+'<header>'+branding()+'<nav>'+names.map((n,i)=>btn(n,'page='+i+';render()',i===page?'active':'')).join('')+'</nav>'+'<div style="display:flex">'+btn('Configurações','preferences()')+btn('Sair','logout()')+'</div>'+'</header><section><div class="row"><h1>'+names[page]+'</h1>'+btn('Atualizar','refresh()')+(page&&page<6?btn('+ '+singular[page],'edit()','primary'):btn('Imprimir','print()'))+'</div><div class="row">'+yearBar()+(financial?'<select aria-label="Mês" onchange="month=this.value;render()">'+option('','Ano inteiro',month)+months.map((m,i)=>option(i+1,m,month)).join('')+'</select><select aria-label="Veículo" onchange="car=this.value;render()">'+option('','Toda a frota',car)+db[1].map(v=>option(v.id,vehicle(v),car)).join('')+'</select>':'')+(page&&page<6?'<input type="search" placeholder="Pesquisar…" oninput="searchRows(this.value)">':'')+btn('Exportar planilha (.xlsx)','excel()','primary')+btn('CSV','csv()')+'</div>'+(!page||page===6?dashboard():list())+'</section>'
 }
 function searchRows(q){document.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
 function exportTables(){
@@ -350,13 +350,13 @@ async function fetchLogo(){
   if(rows?.length===1){shared=true;displayLogo(rows[0].logo)}
  }catch{/* A tabela compartilhada é opcional. */}
 }
-async function convertLogo(file){
+async function convertLogo(file,forPrint=false){
  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5242880)throw Error('Escolha PNG, JPEG ou WebP de até 5 MB.')
  const img=await createImageBitmap(file)
  try{
   const canvas=document.createElement('canvas')
-  for(const w of [480,320,200]){
-   const scale=Math.min(1,w/img.width,w/2/img.height)
+  for(const w of (forPrint?[1600,1200,900,640,480,320]:[480,320,200])){
+   const scale=Math.min(1,w/img.width,(forPrint?w:w/2)/img.height)
    canvas.width=Math.max(1,Math.round(img.width*scale))
    canvas.height=Math.max(1,Math.round(img.height*scale))
    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
@@ -365,6 +365,75 @@ async function convertLogo(file){
   }
   throw Error('Escolha uma imagem menor.')
  }finally{img.close()}
+}
+function watermarkKey(){
+ return 'rn.print.'+window.config?.url+'.'+session?.user?.id
+}
+function savedMark(){
+ try{
+  const item=JSON.parse(localStorage.getItem(watermarkKey()))
+  if(item&&validLogo(item.image))return {image:item.image,opacity:Math.max(3,Math.min(30,Number(item.opacity)||10))}
+ }catch{}
+ return {image:'',opacity:10}
+}
+function printLayer(){
+ const mark=savedMark()
+ if(!mark.image)return ''
+ return `<style>
+ #rn-watermark{position:fixed;left:16%;top:20%;width:68%;height:60%;object-fit:contain;pointer-events:none;visibility:hidden;z-index:1000}
+ @media print{#rn-watermark{visibility:visible;print-color-adjust:exact;-webkit-print-color-adjust:exact}dialog{display:none!important}}
+ </style><img id="rn-watermark" alt="" aria-hidden="true" style="opacity:${mark.opacity/100}" src="${mark.image}">`
+}
+function markControls(){
+ const mark=savedMark()
+ return `<hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
+ <h3>Marca d’água na impressão</h3>
+ <p>Use uma imagem no centro das páginas impressas ou salvas em PDF. A configuração fica neste navegador.</p>
+ <label>Imagem da marca d’água<input id="markFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <small>PNG, JPEG ou WebP de até 5 MB</small>
+ <div style="position:relative;display:grid;place-items:center;min-height:160px;background:white;border:1px solid #ddd;border-radius:8px;margin:14px 0;overflow:hidden">
+ <span id="markSample">Prévia da impressão</span>
+ <img id="markPreview" alt="" style="position:absolute;left:16%;top:10%;width:68%;height:80%;object-fit:contain" hidden>
+ </div>
+ <label>Intensidade · <span id="markLevel"></span><input id="markStrength" type="range" min="3" max="30" value="${mark.opacity}"></label>
+ <div class="row"><button type="button" class="primary" id="markSave">Salvar marca d’água</button>
+ <button type="button" id="markRemove">Remover</button></div>
+ <output role="status" id="markMessage"></output>`
+}
+function bindMark(lock){
+ let image=savedMark().image
+ const input=$('#markFile'),preview=$('#markPreview'),strength=$('#markStrength'),msg=$('#markMessage')
+ function show(){
+  preview.hidden=!image
+  if(image)preview.src=image
+  else preview.removeAttribute('src')
+  preview.style.opacity=Number(strength.value)/100
+  $('#markLevel').textContent=strength.value+'%'
+  $('#markSample').textContent=image?'Locadora de Carros RN · Relatório':'Escolha uma imagem para ver a prévia'
+ }
+ strength.oninput=()=>{show();msg.textContent='Clique em Salvar para aplicar.'}
+ input.onchange=async()=>{
+  const file=input.files[0]
+  if(!file)return
+  lock(true)
+  try{
+   image=await convertLogo(file,true)
+   show();msg.textContent='Clique em Salvar para aplicar.'
+  }catch(err){input.value='';msg.textContent=err.message}
+  finally{lock(false)}
+ }
+ $('#markSave').onclick=()=>{
+  if(!image){msg.textContent='Escolha uma imagem primeiro.';return}
+  try{localStorage.setItem(watermarkKey(),JSON.stringify({image,opacity:Number(strength.value)}))}
+  catch{msg.textContent='O navegador não conseguiu salvar a imagem.';return}
+  render();msg.textContent='Marca d’água salva. Confira em Imprimir.'
+ }
+ $('#markRemove').onclick=()=>{
+  try{localStorage.removeItem(watermarkKey())}
+  catch{msg.textContent='Não foi possível remover a imagem.';return}
+  image='';input.value='';strength.value='10';show();render();msg.textContent='Marca d’água removida.'
+ }
+ show()
 }
 function preferences(){
  modal.innerHTML=`<div class="row"><h2>Configurações</h2>${btn('Fechar','modal.close()')}</div>
@@ -375,6 +444,7 @@ function preferences(){
  <button id="saveLogo" class="primary" disabled>Salvar logo</button> <button id="resetLogo">Restaurar padrão</button>
  <output id="logoMsg" role="status"></output>
  ${shared?'':'<details><summary>Compartilhar a logo entre dispositivos</summary><p>Execute este SQL uma vez no Supabase e recarregue a página. Depois, envie a imagem novamente. A logo ficará pública no login e os usuários autorizados poderão alterá-la.</p><textarea readonly rows="5" style="width:100%" onclick="this.select()">'+esc(logoSQL)+'</textarea></details>'}
+ ${markControls()}
  <hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
  <form><h2>Alterar minha senha</h2><p>${esc(session.user.email)}</p>
  <label>Senha atual<input type="password" autocomplete="current-password" required></label>
@@ -388,6 +458,7 @@ function preferences(){
   modal.querySelectorAll('button,input').forEach(el=>el.disabled=state)
   save.disabled=state||!pending
  }
+ bindMark(lock)
  modal.oncancel=e=>{if(busy)e.preventDefault()}
  modal.onclose=()=>{form.reset();modal.oncancel=null;modal.onclose=null}
  file.onchange=async()=>{
