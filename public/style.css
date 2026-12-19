@@ -30,3 +30,55 @@ dialog{width:min(94%,620px);color:inherit}dialog::backdrop{background:#10162099}
 .plot{display:flex;align-items:end;gap:2%;height:190px;border-bottom:1px solid #ddd;background:repeating-linear-gradient(#eee 0 1px,transparent 1px 25%);margin:28px 0 36px}.plot div{flex:1;display:flex;align-items:end;justify-content:center;position:relative;height:100%}.plot i{width:34%;background:var(--ink);border-radius:4px 4px 0 0}.plot i+i{background:var(--accent)}.plot small{position:absolute;top:105%;font-size:12px}.split{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin:16px 0}p{line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:800px){nav{order:3;width:100%;gap:2px}nav button{padding:9px}section{margin:20px auto}.split{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr;gap:8px}article{padding:14px}strong{font-size:21px;overflow-wrap:anywhere}h1{font-size:32px}input,select{max-width:100%}.plot small{font-size:10px}}
 @media print{header,button,input,select{display:none}.box{overflow:visible}section{width:100%}td,th{padding:4px;font-size:12px}}
+
+@media screen and (max-width:760px){
+ header{padding:12px 4%;gap:8px}
+ header>.brand{flex:1 1 200px}
+ .brand{font-size:22px;gap:8px;min-width:0}
+ .brand img{max-width:74px!important}
+ .brand small{font-size:10px;letter-spacing:1px}
+ header>div:last-child{margin-left:auto}
+ header button{padding:8px}
+ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible}
+ nav button{font-size:14px;padding:6px 1px;white-space:normal;overflow-wrap:anywhere}
+ nav button:not(.active){background:#ffffff0d}
+ button,input,select,textarea{font-size:16px;min-height:44px;min-width:0;max-width:100%}
+ button{white-space:normal}
+ section{width:92%;margin:16px auto 36px}
+ .row{gap:8px;margin:12px 0}
+ section>.row:first-child h1{flex-basis:100%}
+ .row>select,.row>button{flex:1 1 auto}
+ .row>input[type=search]{width:100%}
+ .row>select[aria-label="Veículo"]{width:100%}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cards article{padding:12px}
+ .cards strong{font-size:clamp(18px,5vw,24px)}
+ .plot{height:148px;gap:1%}
+ .plot small{font-size:clamp(9px,2.6vw,12px)}
+ .box{background:transparent;border:0;overflow:visible}
+ table,tbody{display:block;width:100%}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tbody tr:not([hidden]){display:block;background:white;border:1px solid var(--line);border-radius:12px;padding:5px 12px;margin-bottom:12px}
+ tbody tr[hidden]{display:none}
+ tbody td{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:normal;overflow-wrap:anywhere;text-align:right;padding:9px 0;border-bottom:1px solid var(--line-2)!important}
+ tbody td::before{content:attr(data-label);color:var(--suave);font-size:14px;flex:0 0 34%;text-align:left}
+ tbody td:first-child{font-weight:600}
+ tbody td:last-child{border-bottom:0!important}
+ td[data-label="Ações"]{flex-wrap:wrap}
+ td[data-label="Ações"]::before{display:none}
+ td button{flex:1;margin:0;padding:6px}
+ dialog{width:96%;max-width:96%;max-height:92dvh;overflow:auto;padding:16px;overscroll-behavior:contain}
+ dialog .fields{grid-template-columns:minmax(0,1fr)}
+ dialog form,dialog label,dialog .fields>*{min-width:0}
+ dialog input,dialog select,dialog textarea{width:100%;max-width:100%;min-width:0}
+ dialog input[type=date]{appearance:none;background:#fff}
+ dialog input[type=file]{padding:9px 4px}
+ dialog h2{font-size:24px}
+ .login{margin:6vh auto;padding:22px}
+ .login button[aria-pressed],dialog button[aria-pressed]{min-height:40px}
+ output,summary{overflow-wrap:anywhere}
+}
+@media screen and (max-width:370px){
+ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .login{padding:16px}
+}
