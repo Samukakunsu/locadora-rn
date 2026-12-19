@@ -29,12 +29,36 @@ async function request(path,body,method=body?'POST':'GET',token=session?.access_
  if(['PATCH','DELETE'].includes(method)&&!data?.length)throw Error('Registro indisponível. Atualize os dados.')
  return data
 }
+function passwordEyes(container){
+ container.querySelectorAll('input[type=password]').forEach(input=>{
+  const wrap=document.createElement('div'),button=document.createElement('button')
+  const label=input.parentElement
+  const title=document.createElement('label')
+  input.id='rn-pass-'+input.autocomplete+'-'+Array.from(container.querySelectorAll('input')).indexOf(input)
+  title.htmlFor=input.id;title.textContent=label.textContent
+  wrap.style.cssText='display:flex;align-items:center;position:relative;margin:6px 0 12px'
+  input.style.cssText='width:100%;min-width:0;padding-right:48px'
+  button.type='button'
+  button.style.cssText='position:absolute;right:1px;display:grid;place-items:center;width:42px;height:40px;padding:0;border:0;background:transparent'
+  function draw(){
+   const visible=input.type==='text'
+   button.title=visible?'Ocultar senha':'Mostrar senha'
+   button.setAttribute('aria-label',button.title)
+   button.setAttribute('aria-pressed',String(visible))
+   button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(visible?'<path d="M3 3L21 21"/>':'')+'</svg>'
+  }
+  button.onclick=()=>{input.type=input.type==='password'?'text':'password';draw()}
+  label.replaceWith(title,wrap);wrap.append(input,button);draw()
+ })
+}
 function login(){
+ remoteMark=null
  session=null;db=[];modal.close()
  main.innerHTML='<article class="login">'+branding()+'<h1>Acessar sistema</h1><form><label>Usuário ou e-mail<input type="text" value="Nobre" autocapitalize="none" autocomplete="username" required></label><label>Senha<input type="password" autocomplete="current-password" required></label><button class="primary">Entrar</button><output></output></form></article>'
- if(!window.config){$('output').textContent='Configure as duas variáveis na Vercel e faça o deploy.';$('button').disabled=true;return}
+ passwordEyes(main)
+ if(!window.config){$('output').textContent='Configure as duas variáveis na Vercel e faça o deploy.';$('.login .primary').disabled=true;return}
  $('form').onsubmit=async e=>{
- e.preventDefault();const f=e.target;f[2].disabled=true
+ e.preventDefault();const f=e.target;f.querySelector('.primary').disabled=true
  try{
  const username=f[0].value.trim(),password=f[1].value
  if(username.toLowerCase()==='nobre'){
@@ -47,7 +71,7 @@ function login(){
  }else throw Error('Use Nobre ou o e-mail cadastrado.')
  if(!(await request('/rest/v1/rn_acesso?select=usuario')).length)throw Error('Usuário sem permissão. Confira rn_acesso.')
  await loadData()
- }catch(err){session=null;f.querySelector('output').textContent=err.message;f[2].disabled=false}
+ }catch(err){session=null;f.querySelector('output').textContent=err.message;f.querySelector('.primary').disabled=false}
  }
 }
 function logout(){request('/auth/v1/logout?scope=local',null,'POST').catch(()=>{});page=0;car=month=rentalYear=modelYear='';login()}
@@ -64,10 +88,12 @@ async function loadData(){
  next.push(rows)
  }
  if(session?.user.id!==uid)return
+ await readBranding(uid)
+ if(session?.user.id!==uid)return
  db=next;if(!by(1,car))car='';render()
 }
 function grid(head,rows){
- return '<div class="box"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="padding:0 18px">Nenhum registro encontrado.</p>')+'</div>'
+ return '<div class="box"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td data-label="'+esc(head[i])+'">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="padding:0 18px">Nenhum registro encontrado.</p>')+'</div>'
 }
 const sum=rows=>rows.reduce((a,x)=>a+Math.round(x.valor*100),0)/100
 const period=(p,m=month,v=car)=>db[p].filter(x=>+x.data.slice(0,4)===year&&(!m||+x.data.slice(5,7)==m)&&(!v||x.veiculo_id==v))
@@ -324,7 +350,7 @@ function branding(){
  return brand.replace('marca/logo-padrao.svg',logo).replace('<img ','<img style="width:auto;max-width:108px;height:48px;object-fit:contain" ')
 }
 const logoSQL=`begin;
-create table public.rn_marca (
+create table if not exists public.rn_marca (
  id integer primary key check (id=1),
  logo text check (length(logo)<=180000)
 );
@@ -332,11 +358,29 @@ alter table public.rn_marca enable row level security;
 revoke all on public.rn_marca from public,anon,authenticated;
 grant select (id,logo) on public.rn_marca to anon,authenticated;
 grant update (logo) on public.rn_marca to authenticated;
+drop policy if exists ver_logo on public.rn_marca;
+drop policy if exists editar_logo on public.rn_marca;
 create policy ver_logo on public.rn_marca for select to anon,authenticated using (true);
 create policy editar_logo on public.rn_marca for update to authenticated
  using (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())))
  with check (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())));
-insert into public.rn_marca(id) values(1);
+insert into public.rn_marca(id) values(1) on conflict do nothing;
+
+create table if not exists public.rn_impressao (
+ id integer primary key check (id=1),
+ imagem text check (length(imagem)<=180000),
+ intensidade integer not null default 10 check (intensidade between 3 and 30)
+);
+alter table public.rn_impressao enable row level security;
+revoke all on public.rn_impressao from public,anon,authenticated;
+grant select on public.rn_impressao to authenticated;
+grant update (imagem,intensidade) on public.rn_impressao to authenticated;
+drop policy if exists equipe_impressao on public.rn_impressao;
+create policy equipe_impressao on public.rn_impressao for all to authenticated
+ using (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())))
+ with check (exists(select 1 from public.rn_acesso where usuario=(select auth.uid())));
+insert into public.rn_impressao(id) values(1) on conflict do nothing;
+notify pgrst, 'reload schema';
 commit;`
 const logoPath='/rest/v1/rn_marca?id=eq.1&select=logo'
 function displayLogo(value){
@@ -369,12 +413,25 @@ async function convertLogo(file,forPrint=false){
 function watermarkKey(){
  return 'rn.print.'+window.config?.url+'.'+session?.user?.id
 }
-function savedMark(){
+function localMark(){
  try{
   const item=JSON.parse(localStorage.getItem(watermarkKey()))
   if(item&&validLogo(item.image))return {image:item.image,opacity:Math.max(3,Math.min(30,Number(item.opacity)||10))}
  }catch{}
  return {image:'',opacity:10}
+}
+let remoteMark=null
+const markPath='/rest/v1/rn_impressao?id=eq.1&select=imagem,intensidade'
+function savedMark(){return remoteMark||localMark()}
+async function readBranding(uid){
+ await fetchLogo()
+ if(session?.user.id!==uid)return
+ try{
+  const rows=await request(markPath)
+  if(session?.user.id===uid&&rows?.length===1){
+   remoteMark={image:validLogo(rows[0].imagem)?rows[0].imagem:'',opacity:rows[0].intensidade||10}
+  }
+ }catch{/* Sem a migração, preservar a imagem local. */}
 }
 function printLayer(){
  const mark=savedMark()
@@ -388,7 +445,7 @@ function markControls(){
  const mark=savedMark()
  return `<hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
  <h3>Marca d’água na impressão</h3>
- <p>Use uma imagem no centro das páginas impressas ou salvas em PDF. A configuração fica neste navegador.</p>
+ <p>Use uma imagem no centro das páginas impressas ou salvas em PDF. ${remoteMark?'Sincronizada com a equipe.':'Salva apenas neste navegador.'}</p>
  <label>Imagem da marca d’água<input id="markFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
  <small>PNG, JPEG ou WebP de até 5 MB</small>
  <div style="position:relative;display:grid;place-items:center;min-height:160px;background:white;border:1px solid #ddd;border-radius:8px;margin:14px 0;overflow:hidden">
@@ -402,6 +459,11 @@ function markControls(){
 }
 function bindMark(lock){
  let image=savedMark().image
+ if(remoteMark&&!image&&localMark().image){
+  image=localMark().image
+  $('#markStrength').value=localMark().opacity
+  $('#markMessage').textContent='Imagem encontrada neste dispositivo. Clique em Salvar para sincronizar.'
+ }
  const input=$('#markFile'),preview=$('#markPreview'),strength=$('#markStrength'),msg=$('#markMessage')
  function show(){
   preview.hidden=!image
@@ -422,17 +484,25 @@ function bindMark(lock){
   }catch(err){input.value='';msg.textContent=err.message}
   finally{lock(false)}
  }
- $('#markSave').onclick=()=>{
-  if(!image){msg.textContent='Escolha uma imagem primeiro.';return}
-  try{localStorage.setItem(watermarkKey(),JSON.stringify({image,opacity:Number(strength.value)}))}
-  catch{msg.textContent='O navegador não conseguiu salvar a imagem.';return}
-  render();msg.textContent='Marca d’água salva. Confira em Imprimir.'
+ async function writeMark(remove){
+  if(!remove&&!image){msg.textContent='Escolha uma imagem primeiro.';return}
+  if(remoteMark&&!confirm(remove?'Remover a marca d’água da equipe?':'Salvar esta marca d’água para toda a equipe?'))return
+  const value={image:remove?'':image,opacity:remove?10:Number(strength.value)}
+  lock(true)
+  try{
+   if(remoteMark){
+    await request(markPath,{imagem:value.image||null,intensidade:value.opacity},'PATCH')
+    remoteMark=value
+    try{localStorage.removeItem(watermarkKey())}catch{}
+   }else if(remove)localStorage.removeItem(watermarkKey())
+   else localStorage.setItem(watermarkKey(),JSON.stringify(value))
+   image=value.image;strength.value=value.opacity;input.value='';show();render()
+   msg.textContent=remove?'Marca removida.':remoteMark?'Marca sincronizada com a equipe.':'Salva apenas neste navegador.'
+  }catch(err){msg.textContent='Erro ao salvar. '+err.message}
+  finally{lock(false)}
  }
- $('#markRemove').onclick=()=>{
-  try{localStorage.removeItem(watermarkKey())}
-  catch{msg.textContent='Não foi possível remover a imagem.';return}
-  image='';input.value='';strength.value='10';show();render();msg.textContent='Marca d’água removida.'
- }
+ $('#markSave').onclick=()=>writeMark(false)
+ $('#markRemove').onclick=()=>writeMark(true)
  show()
 }
 function preferences(){
@@ -443,7 +513,7 @@ function preferences(){
  <label>Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp"></label>
  <button id="saveLogo" class="primary" disabled>Salvar logo</button> <button id="resetLogo">Restaurar padrão</button>
  <output id="logoMsg" role="status"></output>
- ${shared?'':'<details><summary>Compartilhar a logo entre dispositivos</summary><p>Execute este SQL uma vez no Supabase e recarregue a página. Depois, envie a imagem novamente. A logo ficará pública no login e os usuários autorizados poderão alterá-la.</p><textarea readonly rows="5" style="width:100%" onclick="this.select()">'+esc(logoSQL)+'</textarea></details>'}
+ ${shared&&remoteMark?'':'<details><summary>Sincronizar logo e marca d’água</summary><p>Execute este SQL uma vez no Supabase e recarregue a página. Depois, salve as imagens pelo computador. A logo ficará pública no login e os usuários autorizados poderão alterá-la.</p><textarea readonly rows="5" style="width:100%" onclick="this.select()">'+esc(logoSQL)+'</textarea></details>'}
  ${markControls()}
  <hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
  <form><h2>Alterar minha senha</h2><p>${esc(session.user.email)}</p>
@@ -453,11 +523,20 @@ function preferences(){
  <button class="primary">Alterar senha</button><output role="status"></output></form>`
  const form=modal.querySelector('form'),file=modal.querySelector('[type=file]'),save=$('#saveLogo'),reset=$('#resetLogo'),preview=$('#preview'),msg=$('#logoMsg')
  let pending=null,busy=false
+ if(shared&&logo===standardLogo){
+  try{const cached=localStorage.getItem(logoKey)
+   if(validLogo(cached)){
+    pending=cached;preview.src=cached;save.disabled=false
+    msg.textContent='Logo encontrada neste dispositivo. Clique em Salvar logo para sincronizar.'
+   }
+  }catch{}
+ }
  function lock(state){
   busy=state
   modal.querySelectorAll('button,input').forEach(el=>el.disabled=state)
   save.disabled=state||!pending
  }
+ passwordEyes(form)
  bindMark(lock)
  modal.oncancel=e=>{if(busy)e.preventDefault()}
  modal.onclose=()=>{form.reset();modal.oncancel=null;modal.onclose=null}
@@ -471,7 +550,7 @@ function preferences(){
   if(shared&&!confirm('Aplicar esta alteração à logo pública da locadora?'))return
   lock(true)
   try{
-   if(shared)await request(logoPath,{logo:value},'PATCH')
+   if(shared){await request(logoPath,{logo:value},'PATCH');try{localStorage.removeItem(logoKey)}catch{}}
    else if(value)localStorage.setItem(logoKey,value)
    else localStorage.removeItem(logoKey)
    displayLogo(value);preview.src=logo;pending=null;file.value=''
@@ -483,7 +562,7 @@ function preferences(){
  reset.onclick=()=>change(null)
  form.onsubmit=async e=>{
   e.preventDefault()
-  const [old,next,repeat]=form.elements,out=form.querySelector('output')
+  const [old,next,repeat]=form.querySelectorAll("input"),out=form.querySelector('output')
   if(next.value!==repeat.value){out.textContent='As novas senhas não coincidem.';return}
   if(next.value===old.value){out.textContent='Escolha uma senha diferente da atual.';return}
   lock(true);out.textContent='Verificando…'
