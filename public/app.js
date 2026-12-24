@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog')
-const brand='<div class="brand"><img src="marca/logo-padrao.svg" alt="RN"><div>Locadora de Carros RN<small>GESTÃO DE FROTA</small></div></div>'
+const brand='<div class="brand"><img src="marca/logo-padrao.svg?v=azul01" alt="RN"><div>Locadora de Carros RN<small>GESTÃO DE FROTA</small></div></div>'
 const names=['Painel','Veículos','Clientes','Locações','Receitas','Despesas','Relatórios']
 const tables=['','veiculos','clientes','locacoes','receitas','despesas']
 const months='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ')
@@ -228,10 +228,10 @@ function workbook(tables){
  files['_rels/.rels']=links(link(1,'officeDocument','xl/workbook.xml'))
  files['xl/workbook.xml']='<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+tables.map((t,i)=>'<sheet name="'+xml(t.title)+'" sheetId="'+(i+1)+'" r:id="r'+i+'"/>').join('')+'</sheets></workbook>'
  files['xl/_rels/workbook.xml.rels']=links(link('S','styles','styles.xml')+tables.map((t,i)=>link(i,'worksheet','worksheets/sheet'+i+'.xml')).join(''))
- const fonts=[['233449',11],['FFFFFF',11,1],['FFFFFF',18,1],['CFDCE9',10],['17304A',14,1],['08644F',14,1],['A63020',14,1],['435975',10,1],['08644F',11,1],['A63020',11,1],['23598A',11,1]].map(([color,size,bold])=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Calibri"/></font>')
- const fills=['none','gray125','17283D','BE3927','F2F6FA','E5F6F0','FCEDE9','E7EFF9','294460'].map((c,i)=>'<fill>'+(i<2?'<patternFill patternType="'+c+'"/>':'<patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill>')+'</fill>')
+ const fonts=[['233449',11],['FFFFFF',11,1],['FFFFFF',18,1],['CFDCE9',10],['17304A',14,1],['08644F',14,1],['13549E',14,1],['435975',10,1],['08644F',11,1],['13549E',11,1],['23598A',11,1]].map(([color,size,bold])=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Calibri"/></font>')
+ const fills=['none','gray125','17283D','1565C0','F2F6FA','E5F6F0','E0EEFF','E7EFF9','294460'].map((c,i)=>'<fill>'+(i<2?'<patternFill patternType="'+c+'"/>':'<patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill>')+'</fill>')
  const styles=[[0,0],[2,2],[3,2],[1,8],[0,4],[0,0,164],[0,4,164],[7,7],[4,7,164],[5,5,164],[6,6,164],[8,5,0,'center'],[9,6,0,'center'],[10,7,0,'center'],[2,3,0,'center'],[4,7],[7,5],[7,6],[0,0,165],[0,4,165],[0,0,166],[0,4,166]].map(([font,fill,num=0,align])=>'<xf xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" numFmtId="'+num+'" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment horizontal="'+(align||(num?'right':'left'))+'" indent="'+(align?0:1)+'" vertical="center" wrapText="1"/></xf>')
- files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Red]-&quot;R$&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0"/></numFmts><fonts count="11">'+fonts.join('')+'</fonts><fills count="9">'+fills.join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="22">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00;[Blue]-&quot;R$&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0"/></numFmts><fonts count="11">'+fonts.join('')+'</fonts><fills count="9">'+fills.join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="22">'+styles.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
  const col=i=>String.fromCharCode(65+i)
  const cell=(ref,v,s)=>'<c r="'+ref+'" s="'+s+'" '+(typeof v==='number'?'><v>'+v+'</v>':'t="inlineStr"><is><t xml:space="preserve">'+xml(String(v).slice(0,32767))+'</t></is>')+'</c>'
  const row=(n,h,c)=>'<row r="'+n+'" ht="'+h+'" customHeight="1">'+c+'</row>'
@@ -277,7 +277,7 @@ function workbook(tables){
   const body=row(1,40,cell('A1',title,1)+cell(last+'1','RN',14))+
    row(2,26,cell('A2',['Locadora de Carros RN',context,'Emitido em '+date(today())].filter(Boolean).join('    •    '),2))+
    row(3,22,labels)+row(4,32,values)+row(5,28,head.map((h,j)=>cell(col(j)+'5',h,3)).join(''))+detail
-  files['xl/worksheets/sheet'+i+'.xml']='<worksheet xmlns="'+ns+'"><sheetPr><tabColor rgb="FFBE3927"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A5:'+last+end+'"/><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;LLocadora RN&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>'
+  files['xl/worksheets/sheet'+i+'.xml']='<worksheet xmlns="'+ns+'"><sheetPr><tabColor rgb="FF1565C0"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A5:'+last+end+'"/><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;LLocadora RN&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>'
  })
  return packWorkbook(files)
 }
@@ -342,12 +342,12 @@ async function removeRow(id){
 }
 async function refresh(){try{await loadData()}catch(err){alert('Não foi possível atualizar. '+err.message)}}
 const logoKey='rn.logo.'+window.config?.url
-const standardLogo='marca/logo-padrao.svg'
+const standardLogo='marca/logo-padrao.svg?v=azul01'
 const validLogo=s=>typeof s==='string'&&s.length<=180000&&/^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(s)
 let logo=standardLogo,shared=false
 try{const cached=localStorage.getItem(logoKey);if(validLogo(cached))logo=cached}catch{}
 function branding(){
- return brand.replace('marca/logo-padrao.svg',logo).replace('<img ','<img style="width:auto;max-width:108px;height:48px;object-fit:contain" ')
+ return brand.replace('marca/logo-padrao.svg?v=azul01',logo).replace('<img ','<img style="width:auto;max-width:108px;height:48px;object-fit:contain" ')
 }
 const logoSQL=`begin;
 create table if not exists public.rn_marca (
@@ -508,7 +508,7 @@ function bindMark(lock){
 function preferences(){
  modal.innerHTML=`<div class="row"><h2>Configurações</h2>${btn('Fechar','modal.close()')}</div>
  <h3>Logo da locadora</h3>
- <div class="row"><img id="preview" alt="Prévia da logo" style="object-fit:contain;background:#14171c;border-radius:8px;padding:6px" width="128" height="72" src="${logo}">
+ <div class="row"><img id="preview" alt="Prévia da logo" style="object-fit:contain;background:#0F172A;border-radius:8px;padding:6px" width="128" height="72" src="${logo}">
  <small>PNG, JPEG ou WebP até 5 MB<br>${shared?'Visível no login público e no painel da equipe.':'Salva apenas neste navegador.'}</small></div>
  <label>Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp"></label>
  <button id="saveLogo" class="primary" disabled>Salvar logo</button> <button id="resetLogo">Restaurar padrão</button>
