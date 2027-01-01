@@ -336,9 +336,64 @@ function edit(id,end=false){
  }
  modal.showModal()
 }
+function showDependencies(p,id){
+ const item=by(p,id)
+ if(!item)return false
+ const groups=(p===1?[3,4,5]:[3]).map(t=>[t,db[t].filter(x=>p===1?x.veiculo_id===id:x.cliente_id===id)])
+ if(!groups.some(([,rows])=>rows.length))return false
+ const title=p===1?vehicle(item):item.nome
+ let html='<div class="row"><h2>Exclusão bloqueada</h2>'+btn('Fechar','modal.close()')+'</div>'+
+ '<p><b>'+esc(title)+'</b> tem registros vinculados. Confira os dados de todos os anos antes de excluir. Nada foi apagado.</p>'
+ for(const [t,rows] of groups){
+  if(!rows.length)continue
+  html+='<details open><summary style="cursor:pointer"><b>'+names[t]+' ('+rows.length+')</b></summary>'
+  for(const x of rows){
+   const info=t===3?date(x.data_inicio)+' até '+date(x.data_fim)+' · '+(p===1?client(x.cliente_id):veh(x.veiculo_id)):
+    date(x.data)+' · '+esc(x.tipo||x.categoria)+' · '+money(x.valor)
+   html+='<div class="row" style="border-bottom:1px solid var(--line);padding-bottom:8px"><span style="flex:1;min-width:140px;overflow-wrap:anywhere">#'+x.id+' · '+info+'</span>'+btn('Ver e editar','openDependency('+t+','+x.id+')')+'</div>'
+  }
+  html+='</details>'
+ }
+ if(p===1&&item.ativo){
+  const pending=groups[0][1].some(l=>!l.data_fim||l.data_fim>today())
+  html+=pending?'<p>Confira as locações abertas ou futuras antes de inativar.</p>':
+   '<p>Para retirar o veículo das novas locações e manter o histórico, você pode inativá-lo.</p>'+btn('Inativar veículo','deactivateVehicle('+id+')','primary')
+ }
+ modal.innerHTML=html
+ modal.showModal()
+ return true
+}
+function openDependency(t,id){
+ const x=by(t,id)
+ modal.close()
+ page=t
+ if(t===3)rentalYear=''
+ else{year=+x.data.slice(0,4);month='';car=x.veiculo_id}
+ render();edit(id)
+}
+async function deactivateVehicle(id){
+ if(page!==1||!by(1,id)?.ativo)return
+ if(!confirm('Inativar '+vehicle(by(1,id))+'? O histórico será mantido. Você poderá reativar em Editar.'))return
+ modal.close()
+ try{
+  await request('/rest/v1/rn_veiculos?id=eq.'+id,{ativo:0},'PATCH')
+  await refresh()
+ }catch(err){alert(err.message)}
+}
 async function removeRow(id){
- if(!confirm('Excluir este registro? Esta ação é permanente.'))return
- try{await request('/rest/v1/rn_'+tables[page]+'?id=eq.'+id,null,'DELETE');await refresh()}catch(err){alert(err.message)}
+ const p=page,uid=session?.user.id
+ try{
+  if(p===1||p===2){
+   await loadData()
+   if(page!==p||session?.user.id!==uid||modal.open)return
+   if(!by(p,id))return alert('Este registro já não está disponível.')
+   if(showDependencies(p,id))return
+  }
+  const label=p===1?vehicle(by(p,id)):p===2?by(p,id).nome:singular[p]+' #'+id
+  if(!confirm('Excluir '+label+'? Esta ação é permanente.'))return
+  await request('/rest/v1/rn_'+tables[p]+'?id=eq.'+id,null,'DELETE')
+  await refresh()
+ }catch(err){alert(err.message)}
 }
 async function refresh(){try{await loadData()}catch(err){alert('Não foi possível atualizar. '+err.message)}}
 const logoKey='rn.logo.'+window.config?.url
